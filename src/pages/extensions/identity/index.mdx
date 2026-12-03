@@ -24,6 +24,7 @@ Require a verified identity before payment, check the payer before settlement, o
 | [**Agent signatures**](#agent-signatures) | The agent or bot that signed the request | Bot recognition and agent-specific policy |
 | [**Your own identity provider**](#your-own-identity-provider) | Your identity provider's API keys, sessions, or SSO, or your own protocol | Existing customer access policy |
 | [**Persona KYC**](#persona-kyc) | An accepted Persona inquiry for an authenticated reference ID | KYC-gated paid access with wallet binding |
+| [**x401**](#x401) | A digital credential, such as an ID, bound to the paid Challenge | Require proof of identity from the user behind an agent |
 | [**Payer identity**](#payer-identity) | The payer named in the MPP Credential | Ownership, zero-dollar auth, and payer allowlists |
 
 ## How identity checks run
@@ -772,6 +773,75 @@ export async function handler(request: Request) {
 ### Advanced options
 
 Use [`persona.verifier`](/sdk/typescript/server/Persona.verifier) with a session-derived customer reference ID to require KYC before any payment Challenge: `identity: [kyc]`. Unlike `paymentCheck`, it runs on the initial unpaid request too and doesn't receive a payment Credential. For non-wallet identities, start the inquiry with your authenticated customer's identifier instead of a DID.
+
+## x401
+
+[x401](https://x401.proof.com/spec/latest/) asks the client for a digital credential with a `PROOF-REQUEST` header and reads the presentation from `PROOF-RESPONSE`. [`@proof.com/x401-mpp`](https://github.com/proof/x401-mpp) adds one x401 request to the `402`, with one OpenID4VP request for each payment Challenge. The Challenge `id` is the OpenID4VP nonce, and the server verifies the presentation before settlement. It works with any wallet and any credential issuer. Your credential library composes the request and verifies the presentation.
+
+:::code-group
+```bash [npm]
+$ npm install @proof.com/x401-mpp mppx
+```
+```bash [pnpm]
+$ pnpm add @proof.com/x401-mpp mppx
+```
+```bash [bun]
+$ bun add @proof.com/x401-mpp mppx
+```
+:::
+
+```ts [server.ts]
+import * as X401 from '@proof.com/x401-mpp'
+import { Mppx, tempo } from 'mppx/server'
+
+// [!code hl:start]
+const proof = X401.Server.paymentCheck({
+  request: ({ challenge }) => ({
+    protocol: 'openid4vp-v1-unsigned',
+    data: {
+      response_type: 'vp_token',
+      response_mode: 'dc_api',
+      nonce: challenge.id,
+      dcql_query: { credentials: [{ id: 'id', format: 'dc+sd-jwt' }] },
+    },
+  }),
+  verify: ({ proofResponse }) => verifyPresentation(proofResponse),
+})
+// [!code hl:end]
+const mppx = Mppx.create({ methods: [tempo.charge({ testnet: true })] })
+const charge = mppx.charge({
+  amount: '0.01',
+  expires: new Date(Date.now() + 15 * 60_000).toISOString(),
+  identity: { payment: proof },
+})
+
+export async function handler(request: Request) {
+  const result = await charge(request)
+  if (result.status === 402) return proof.challenge(result.challenge)
+  return result.withReceipt(Response.json({ holder: result.identity?.get(proof) }))
+}
+```
+
+`verifyPresentation` verifies the presentation with your credential library and returns its nonce and the claims the route reads. `proof.challenge` adds the `PROOF-REQUEST` to the `402`. A proof that is missing, rejected or bound to another Challenge answers `401` with a `PROOF-RESULT`, and the payment stays unsettled. Set `expires` to the time a user needs to approve the request in their wallet.
+
+[`X401.Client.prover`](https://github.com/proof/x401-mpp#options) presents the credential before the client creates the payment Credential:
+
+```ts [client.ts]
+import * as X401 from '@proof.com/x401-mpp'
+
+// [!code hl:start]
+const identity = X401.Client.prover({
+  scope: ['https://api.example.com'],
+  present: async ({ requirement }) => ({ result: await wallet.present(requirement) }),
+})
+// [!code hl:end]
+```
+
+Pass `identity` in the MPP client's identity list. `requirement` is the request whose nonce is the paid Challenge `id`. Return the credential as `result`, or return `{ resultUri, expiresAt }` when the server reads it from an HTTPS URL.
+
+Proof issues Proof Digital IDs and runs the Proof Cloud Wallet. The [x401-mpp README](https://github.com/proof/x401-mpp#use-proof-digital-ids) has a working server and agent for them.
+
+To let a coding agent pay a route that requires x401 with the user's Proof Cloud Wallet, give it the [`use-machine-payment-protocol-with-x401` skill](https://api.proof.com/.well-known/agent-skills/use-machine-payment-protocol-with-x401/SKILL.md).
 
 ## Agent signatures
 
