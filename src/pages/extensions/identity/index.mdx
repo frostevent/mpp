@@ -558,7 +558,7 @@ serve({
       expires: new Date(Date.now() + 15 * 60_000).toISOString(),
       identity: { payment: proof },
     })(request)
-    if (result.status === 402) return proof.challenge(result.challenge)
+    if (result.status === 402) return result.challenge
     return result.withReceipt(Response.json({ holder: result.identity?.get(proof) }))
   },
   port: 3000,
