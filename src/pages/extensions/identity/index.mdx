@@ -462,10 +462,6 @@ Each request and paid retry gets a fresh Session JWT bound to its method and URL
 
 ## x401
 
-:::info
-To let a coding agent pay a route that requires x401 with the user's Proof Cloud Wallet, give it the [`use-machine-payment-protocol-with-x401` skill](https://api.proof.com/.well-known/agent-skills/use-machine-payment-protocol-with-x401/SKILL.md).
-:::
-
 [`@proof.com/x401-mpp`](https://github.com/proof/x401-mpp) adds [x401](https://x401.proof.com/spec/latest/) to a route:
 
 - The `402` carries a `PROOF-REQUEST`, with one OpenID4VP request for each payment Challenge.
@@ -474,7 +470,11 @@ To let a coding agent pay a route that requires x401 with the user's Proof Cloud
 - The server verifies the presentation before settlement.
 - Any wallet and credential issuer works: `request` and `verify` call your credential library.
 
-The examples below request a Proof Digital ID from the Proof Cloud Wallet.
+### Supported issuers
+
+- [**Proof**](https://proof.com): Proof Verifiable Credentials, which the user presents from the Proof Cloud Wallet. Coding agents pay a route that requires a Proof Verifiable Credential with the [`use-machine-payment-protocol-with-x401` skill](https://api.proof.com/.well-known/agent-skills/use-machine-payment-protocol-with-x401/SKILL.md).
+
+### Require a Proof Verifiable Credential
 
 :::code-group
 ```bash [npm]
@@ -575,7 +575,7 @@ serve({
 })
 ```
 
-- `request` signs a request for the Digital ID, with the payment Challenge as transaction data.
+- `request` signs a request for the Proof Verifiable Credential, with the payment Challenge as transaction data.
 - `verify` reads the presentation from Proof and checks that it names the paid Challenge.
 - A missing, rejected or wrongly bound proof answers `401` with a `PROOF-RESULT`. The payment stays unsettled.
 - `expires` gives the user time to approve in their wallet.
@@ -615,7 +615,7 @@ console.log(response.status, await response.json())
 // @log: 200 { holder: { familyName: 'Sample', givenName: 'Alexander J', isOver18: true, … } }
 ```
 
-Run `node server.ts`, then `node client.ts`. The prover presents the Digital ID before the client creates the payment Credential.
+Run `node server.ts`, then `node client.ts`. The prover presents the Proof Verifiable Credential before the client creates the payment Credential.
 
 ## ERC-8004
 
