@@ -463,7 +463,7 @@ Each request and paid retry gets a fresh Session JWT bound to its method and URL
 ## Proof
 
 :::info
-Coding agents protect and pay a route behind a Proof Verifiable Credential using the [`use-machine-payment-protocol-with-x401` skill](https://api.proof.com/.well-known/agent-skills/use-machine-payment-protocol-with-x401/SKILL.md).
+To let a coding agent pay a route that requires x401 with the user's Proof Cloud Wallet, give it the [`use-machine-payment-protocol-with-x401` skill](https://api.proof.com/.well-known/agent-skills/use-machine-payment-protocol-with-x401/SKILL.md).
 :::
 
 A Proof Verifiable Credential identifies the user behind an agent. The user approves each request in the Proof Cloud Wallet. [`@proof.com/x401-mpp`](https://github.com/proof/x401-mpp) requests the credential over the [x401](https://x401.proof.com/spec/latest/) protocol:
@@ -485,7 +485,14 @@ $ bun add @proof.com/x401-mpp @proof.com/proof-vc-server @proof.com/x401-node @p
 ```
 :::
 
-The server needs an [enrolled x401 Verifier](https://github.com/proof/proof-vc-common#enroll-an-x401-verifier).
+The server needs an [enrolled x401 Verifier](https://github.com/proof/proof-vc-common#enroll-an-x401-verifier) and these environment variables:
+
+| Variable | Value |
+|---|---|
+| `MPP_RECIPIENT` | The address that receives the payments |
+| `MPP_SECRET_KEY` | A random secret, from `openssl rand -hex 32` |
+| `PROOF_CLIENT_ID` | The URL of the Verifier's Client ID Metadata Document |
+| `PROOF_PRIVATE_JWK` | The Verifier's private key, as a JSON Web Key |
 
 ```ts [server.ts]
 import { serve } from '@hono/node-server'
@@ -570,7 +577,12 @@ serve({
 - A missing, rejected or wrongly bound proof answers `401` with a `PROOF-RESULT`. The payment stays unsettled.
 - `expires` gives the user time to approve in their wallet.
 
-`PROOF_ACCESS_TOKEN` comes from `npx @proof.com/x401-cli token --sandbox`.
+The client needs these environment variables:
+
+| Variable | Value |
+|---|---|
+| `MPPX_PRIVATE_KEY` | A funded Tempo testnet account |
+| `PROOF_ACCESS_TOKEN` | The user's Proof access token, from `npx @proof.com/x401-cli token --sandbox` |
 
 ```ts [client.ts]
 import { awaitPresentation, createPresentation } from '@proof.com/x401-agent'
