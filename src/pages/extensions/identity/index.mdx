@@ -20,7 +20,7 @@ Require a verified identity before payment, check the payer before settlement, o
 | [**World ID**](#world-id) | Approval by a World ID-verified human | Require a human behind an agent |
 | [**ERC-8004**](#erc-8004) | A registered agent and its wallet | Identify registered agents before or during payment |
 | [**Poppy**](#poppy) | A delegated Personal Agent Session | Identify an agent and pseudonymous user |
-| [**x401**](#x401) | A W3C Digital Credential bound to the MPP Challenge | Require human authorization behind an agent |
+| [**Proof**](#proof) | A Proof Verifiable Credential bound to an MPP Challenge | Require human authorization behind an agent |
 | [**Email OTP**](#email-otp) | An email inbox, or any fact a trusted issuer attests | Verified-address access without your own login |
 | [**Agent signatures**](#agent-signatures) | The agent or bot that signed the request | Bot recognition and agent-specific policy |
 | [**Your own identity provider**](#your-own-identity-provider) | Your identity provider's API keys, sessions, or SSO, or your own protocol | Existing customer access policy |
@@ -460,21 +460,18 @@ Pass `identity` in the MPP client's identity list. Publish the agent key through
 
 Each request and paid retry gets a fresh Session JWT bound to its method and URL. When `Authorization` carries a Bearer or DPoP access token, the Session also binds to that token. A Session does not grant account access: verify that token separately and check it was issued to the Session's `clientId`. Invalid Sessions return HTTP `400` with `invalid_session`, not `401`; the default accepted Session age is 60 seconds. Poppy doesn't claim or store Session nonces.
 
-## x401
+## Proof
 
 :::info
 To let a coding agent pay a route that requires x401 with the user's Proof Cloud Wallet, give it the [`use-machine-payment-protocol-with-x401` skill](https://api.proof.com/.well-known/agent-skills/use-machine-payment-protocol-with-x401/SKILL.md).
 :::
 
-[`@proof.com/x401-mpp`](https://github.com/proof/x401-mpp) adds [x401](https://x401.proof.com/spec/latest/) to a route:
+A Proof Verifiable Credential identifies the user behind an agent. The user approves each request in the Proof Cloud Wallet. [`@proof.com/x401-mpp`](https://github.com/proof/x401-mpp) requests the credential over the [x401](https://x401.proof.com/spec/latest/) protocol:
 
 - The `402` carries a `PROOF-REQUEST`, with one OpenID4VP request for each payment Challenge.
 - The Challenge `id` is the OpenID4VP nonce.
 - The paid retry carries the presentation in `PROOF-RESPONSE`.
 - The server verifies the presentation before settlement.
-- Any wallet and credential issuer works: `request` and `verify` call your credential library.
-
-The examples below request a Proof Digital ID from the Proof Cloud Wallet.
 
 :::code-group
 ```bash [npm]
@@ -575,7 +572,7 @@ serve({
 })
 ```
 
-- `request` signs a request for the Digital ID, with the payment Challenge as transaction data.
+- `request` signs a request for the Proof Verifiable Credential, with the payment Challenge as transaction data.
 - `verify` reads the presentation from Proof and checks that it names the paid Challenge.
 - A missing, rejected or wrongly bound proof answers `401` with a `PROOF-RESULT`. The payment stays unsettled.
 - `expires` gives the user time to approve in their wallet.
@@ -615,7 +612,7 @@ console.log(response.status, await response.json())
 // @log: 200 { holder: { familyName: 'Sample', givenName: 'Alexander J', isOver18: true, … } }
 ```
 
-Run `node server.ts`, then `node client.ts`. The prover presents the Digital ID before the client creates the payment Credential.
+Run `node server.ts`, then `node client.ts`. The prover presents the Proof Verifiable Credential before the client creates the payment Credential.
 
 ## ERC-8004
 
